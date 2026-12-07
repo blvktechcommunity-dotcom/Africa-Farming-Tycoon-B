@@ -793,8 +793,8 @@ export class Renderer3D implements GameRenderer {
   private updateCamera(s: GameState, dt: number, now: number) {
     // The whole farm stays in frame; the view leans towards the farmer so there
     // is still a sense of following him around the plot.
-    const focusX = wx(s.px) * 0.22;
-    const focusZ = wz(s.py) * 0.22;
+    const focusX = wx(s.px) * 0.16;
+    const focusZ = wz(s.py) * 0.16;
     const sway = Math.sin(now * 0.35) * 16;
     const elev = 0.66; // ~38 degrees above the ground
     const desiredX = focusX + sway;
