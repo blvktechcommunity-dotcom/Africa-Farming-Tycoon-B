@@ -1,0 +1,19 @@
+== asset probe ==
+/ -> 200 text/html; charset=utf-8
+0m3mby5pxg4oz.js -> 200 text/javascript 186788b
+39_j1bdzreq0m.js -> 200 text/javascript 229288b
+turbopack-2u1d16houkiyo.js -> 200 text/javascript 9974b
+3qfy96eoyh-ek.js -> 200 text/javascript 13994b
+3on9mjxyj6o5f.js -> 200 text/javascript 99431b
+0cz1d0mv5g_q7.js -> 200 text/javascript 112594b
+0j1we3cwg31qe.js -> 200 text/javascript 17026b
+
+[console.error] Failed to load resource: the server responded with a status of 404 ()
+hydrated: yes
+[console.error] Failed to load resource: the server responded with a status of 404 ()
+mode button reacts: {"changed":true}
+start button visible: true
+start button box: {"x":279,"y":616,"width":482.359375,"height":60}
+element at button centre: BUTTON.btn-juicy anim-glow mt-5 w-full rounded-2xl bg-gradient-to-r from-ambe
+after click: {"hasCanvas":true,"canvasBacking":"1100x783","canvasCss":"1100x783","text":"🚜₵15,000📅 Day 1☁️Cloudy⭐16,574⚡1x2x3x🔊⏸✨ Clear land · Slash weeds, prepare the plot ⚡4🌅 Day 1 — Harvest the golden maize!🌽 Walk onto the GLOWING maize & pr"}
+=== end logs ===
