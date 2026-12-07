@@ -190,11 +190,11 @@ export class Renderer3D implements GameRenderer {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
 
-    this.scene.background = new THREE.Color("#9ed0f0");
-    this.scene.fog = new THREE.Fog("#9ed0f0", 1500, 3000);
+    this.scene.background = new THREE.Color("#7fc4f2");
+    this.scene.fog = new THREE.Fog("#7fc4f2", 1800, 4200);
 
-    this.camera = new THREE.PerspectiveCamera(52, 1, 1, 4000);
-    this.camera.position.set(0, 720, 780);
+    this.camera = new THREE.PerspectiveCamera(50, 1, 1, 6000);
+    this.camera.position.set(0, 545, 575);
     this.camera.lookAt(0, 0, 0);
 
     this.hemi = new THREE.HemisphereLight("#dff1ff", "#4a6b3a", 0.85);
@@ -219,6 +219,16 @@ export class Renderer3D implements GameRenderer {
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
+
+    // wide lawn beyond the farm so the horizon never shows empty space
+    const surround = new THREE.Mesh(
+      new THREE.PlaneGeometry(6000, 6000),
+      new THREE.MeshStandardMaterial({ color: "#6d9e56", roughness: 1 }),
+    );
+    surround.rotation.x = -Math.PI / 2;
+    surround.position.y = -3;
+    surround.receiveShadow = true;
+    this.scene.add(surround);
 
     // darker rim so the farm reads as a diorama
     const rim = new THREE.Mesh(
@@ -399,6 +409,7 @@ export class Renderer3D implements GameRenderer {
 
   private buildPlayer() {
     this.player.add(this.playerBody);
+    this.playerBody.scale.setScalar(1.25);
 
     const legs = this.box(26, 26, 18, "#2b2b2b", 0, 13, 0);
     this.playerBody.add(legs);
@@ -653,7 +664,7 @@ export class Renderer3D implements GameRenderer {
     this.playerBody.position.y = bob;
     this.playerBody.rotation.y = moving ? Math.atan2(s.inputX, s.inputY) : Math.sin(now * 0.6) * 0.15;
     // tiny squash so it feels alive
-    this.playerBody.scale.y = 1 + Math.sin(now * speed) * (moving ? 0.04 : 0.015);
+    this.playerBody.scale.y = 1.25 * (1 + Math.sin(now * speed) * (moving ? 0.04 : 0.015));
     void dt;
   }
 
@@ -700,8 +711,8 @@ export class Renderer3D implements GameRenderer {
     const focusZ = wz(Math.max(140, Math.min(WORLD_H - 120, s.py)));
     const sway = Math.sin(now * 0.35) * 22;
     const desiredX = focusX + sway;
-    const desiredY = 640;
-    const desiredZ = focusZ + 660;
+    const desiredY = 545;
+    const desiredZ = focusZ + 575;
     const k = 1 - Math.pow(0.0015, dt);
     this.camera.position.x += (desiredX - this.camera.position.x) * k;
     this.camera.position.y += (desiredY - this.camera.position.y) * k;
@@ -729,7 +740,7 @@ export class Renderer3D implements GameRenderer {
 
     const night = new THREE.Color("#0d1a2b");
     const dusk = new THREE.Color("#f0a35e");
-    const day = new THREE.Color("#9ed0f0");
+    const day = new THREE.Color("#7fc4f2");
     const sky = new THREE.Color();
     if (daylight > 0.35) sky.copy(dusk).lerp(day, (daylight - 0.35) / 0.65);
     else sky.copy(night).lerp(dusk, daylight / 0.35);

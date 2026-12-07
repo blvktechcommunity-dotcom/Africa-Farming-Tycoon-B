@@ -272,7 +272,15 @@ export default function Game() {
     if (screen !== "game") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = createRenderer(canvas, threeD ? "3d" : "2d");
+    let renderer: GameRenderer;
+    try {
+      renderer = createRenderer(canvas, threeD ? "3d" : "2d");
+    } catch (err) {
+      console.error("Could not start the farm view:", err);
+      // Remount with a pristine canvas in 2D; if that fails too, stop trying.
+      if (threeD) { setThreeD(false); setHas3D(false); }
+      return;
+    }
     rendererRef.current = renderer;
     const onResize = () => renderer.resize();
     window.addEventListener("resize", onResize);
@@ -602,7 +610,7 @@ export default function Game() {
         {/* canvas */}
         <div className="relative min-h-0 flex-1 p-1.5 sm:p-2" style={{ minHeight: "38vh" }}>
           <div className="relative h-full w-full overflow-hidden rounded-2xl ring-1 ring-white/15 shadow-2xl">
-            <canvas ref={canvasRef} className="game-canvas" onPointerDown={onCanvasTap} />
+            <canvas key={threeD ? "view-3d" : "view-2d"} ref={canvasRef} className="game-canvas" onPointerDown={onCanvasTap} />
             {/* context bar */}
             <div className="pointer-events-none absolute left-2 right-2 top-2 flex items-start justify-between gap-2">
               <div className="anim-slide-up max-w-[70%] rounded-xl bg-black/60 px-3 py-1.5 backdrop-blur ring-1 ring-white/15">
