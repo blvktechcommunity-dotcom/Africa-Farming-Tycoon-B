@@ -176,6 +176,7 @@ export class Renderer3D implements GameRenderer {
   private groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private hitPoint = new THREE.Vector3();
   private camTarget = new THREE.Vector3(0, 0, 0);
+  private camDist = 950;
   private disposed = false;
   private sparkGeo = new THREE.PlaneGeometry(1, 1);
   private shadowMat = new THREE.MeshBasicMaterial({ color: "#1c2b18", transparent: true, opacity: 0.28, depthWrite: false });
@@ -183,7 +184,7 @@ export class Renderer3D implements GameRenderer {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(2, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1));
+    this.renderer.setPixelRatio(Math.min(1.75, typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -194,7 +195,7 @@ export class Renderer3D implements GameRenderer {
     this.scene.fog = new THREE.Fog("#7fc4f2", 1800, 4200);
 
     this.camera = new THREE.PerspectiveCamera(50, 1, 1, 6000);
-    this.camera.position.set(0, 545, 575);
+    this.camera.position.set(0, 585, 745);
     this.camera.lookAt(0, 0, 0);
 
     this.hemi = new THREE.HemisphereLight("#dff1ff", "#4a6b3a", 0.85);
@@ -203,7 +204,7 @@ export class Renderer3D implements GameRenderer {
     this.sun = new THREE.DirectionalLight("#fff4d6", 2.1);
     this.sun.position.set(-420, 900, 560);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.left = -900;
     this.sun.shadow.camera.right = 900;
     this.sun.shadow.camera.top = 900;
@@ -223,7 +224,7 @@ export class Renderer3D implements GameRenderer {
     // wide lawn beyond the farm so the horizon never shows empty space
     const surround = new THREE.Mesh(
       new THREE.PlaneGeometry(6000, 6000),
-      new THREE.MeshStandardMaterial({ color: "#6d9e56", roughness: 1 }),
+      new THREE.MeshStandardMaterial({ color: "#5a8a46", roughness: 1 }),
     );
     surround.rotation.x = -Math.PI / 2;
     surround.position.y = -3;
@@ -479,6 +480,10 @@ export class Renderer3D implements GameRenderer {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    // keep the whole farm in frame whatever the aspect ratio
+    const halfFov = (this.camera.fov * Math.PI) / 360;
+    const need = (WORLD_W * 0.56) / (Math.tan(halfFov) * Math.max(0.5, this.camera.aspect));
+    this.camDist = Math.min(1600, Math.max(820, need));
   }
 
   screenToWorld(x: number, y: number) {
@@ -707,12 +712,15 @@ export class Renderer3D implements GameRenderer {
   }
 
   private updateCamera(s: GameState, dt: number, now: number) {
-    const focusX = wx(Math.max(140, Math.min(WORLD_W - 140, s.px)));
-    const focusZ = wz(Math.max(140, Math.min(WORLD_H - 120, s.py)));
-    const sway = Math.sin(now * 0.35) * 22;
+    // The whole farm stays in frame; the view leans towards the farmer so there
+    // is still a sense of following him around the plot.
+    const focusX = wx(s.px) * 0.22;
+    const focusZ = wz(s.py) * 0.22;
+    const sway = Math.sin(now * 0.35) * 16;
+    const elev = 0.66; // ~38 degrees above the ground
     const desiredX = focusX + sway;
-    const desiredY = 545;
-    const desiredZ = focusZ + 575;
+    const desiredY = this.camDist * Math.sin(elev);
+    const desiredZ = focusZ + this.camDist * Math.cos(elev);
     const k = 1 - Math.pow(0.0015, dt);
     this.camera.position.x += (desiredX - this.camera.position.x) * k;
     this.camera.position.y += (desiredY - this.camera.position.y) * k;
@@ -726,7 +734,7 @@ export class Renderer3D implements GameRenderer {
       this.shake = 0;
     }
 
-    this.camTarget.set(focusX, 60, focusZ);
+    this.camTarget.set(focusX, 40, focusZ - 40);
     this.camera.lookAt(this.camTarget);
   }
 
