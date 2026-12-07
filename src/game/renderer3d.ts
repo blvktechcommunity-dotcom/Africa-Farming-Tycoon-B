@@ -177,6 +177,9 @@ export class Renderer3D implements GameRenderer {
   private hitPoint = new THREE.Vector3();
   private camTarget = new THREE.Vector3(0, 0, 0);
   private camDist = 950;
+  private perfAcc = 0;
+  private perfN = 0;
+  private degraded = false;
   private disposed = false;
   private sparkGeo = new THREE.PlaneGeometry(1, 1);
   private shadowMat = new THREE.MeshBasicMaterial({ color: "#1c2b18", transparent: true, opacity: 0.28, depthWrite: false });
@@ -241,6 +244,7 @@ export class Renderer3D implements GameRenderer {
     this.scene.add(rim);
 
     this.buildPlots();
+    this.buildScenery();
     this.buildBuildings();
     this.buildPlayer();
     this.buildRain();
@@ -455,6 +459,58 @@ export class Renderer3D implements GameRenderer {
     this.scene.add(this.player);
   }
 
+  // Low-poly bush trees outside the farm so the horizon is not empty lawn.
+  private buildScenery() {
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    const spots: { x: number; z: number; s: number }[] = [];
+    let guard = 0;
+    while (spots.length < 34 && guard++ < 900) {
+      const x = (rnd() - 0.5) * 3400;
+      const z = -1500 + rnd() * 1780;
+      if (Math.abs(x) < 650 && z > -470) continue;      // keep the farm clear
+      if (Math.hypot(x, z) > 1850) continue;            // stay inside the lawn
+      if (spots.some((q) => Math.hypot(q.x - x, q.z - z) < 150)) continue;
+      spots.push({ x, z, s: 0.7 + rnd() * 0.85 });
+    }
+    if (!spots.length) return;
+
+    const trunks = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(7, 11, 48, 6),
+      new THREE.MeshStandardMaterial({ color: "#6b4a2b", roughness: 1 }),
+      spots.length,
+    );
+    const crowns = new THREE.InstancedMesh(
+      new THREE.IcosahedronGeometry(56, 0),
+      new THREE.MeshStandardMaterial({ color: "#2f7d3a", roughness: 0.95, flatShading: true }),
+      spots.length,
+    );
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const v = new THREE.Vector3();
+    const sc = new THREE.Vector3();
+    const tint = new THREE.Color();
+    spots.forEach((sp, i) => {
+      v.set(sp.x, 24 * sp.s, sp.z);
+      sc.setScalar(sp.s);
+      m.compose(v, q, sc);
+      trunks.setMatrixAt(i, m);
+      v.set(sp.x, 78 * sp.s, sp.z);
+      sc.set(sp.s * 1.05, sp.s * 1.25, sp.s * 1.05);
+      m.compose(v, q, sc);
+      crowns.setMatrixAt(i, m);
+      tint.setHSL(0.27 + (i % 5) * 0.012, 0.42, 0.32 + (i % 3) * 0.03);
+      crowns.setColorAt(i, tint);
+    });
+    trunks.castShadow = true;
+    crowns.castShadow = true;
+    crowns.receiveShadow = true;
+    trunks.instanceMatrix.needsUpdate = true;
+    crowns.instanceMatrix.needsUpdate = true;
+    if (crowns.instanceColor) crowns.instanceColor.needsUpdate = true;
+    this.scene.add(trunks, crowns);
+  }
+
   private buildRain() {
     const count = 700;
     const positions = new Float32Array(count * 3);
@@ -574,7 +630,30 @@ export class Renderer3D implements GameRenderer {
     this.updateParticles(step);
     this.updateFloats(step);
 
+    this.trackPerf(dt);
+
     this.renderer.render(this.scene, this.camera);
+  }
+
+  // Weak GPUs (or software rendering) drop shadows and resolution instead of
+  // turning the game into a slideshow.
+  private trackPerf(dt: number) {
+    if (this.degraded || this.perfN > 150) return;
+    this.perfAcc += dt;
+    this.perfN++;
+    if (this.perfN === 150 && this.perfAcc / this.perfN > 0.042) {
+      this.degraded = true;
+      this.sun.castShadow = false;
+      this.renderer.shadowMap.enabled = false;
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(this.canvas.clientWidth || 900, this.canvas.clientHeight || 600, false);
+      this.scene.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+        if (Array.isArray(mat)) mat.forEach((mm) => { mm.needsUpdate = true; });
+        else if (mat) mat.needsUpdate = true;
+      });
+    }
   }
 
   // ---------------------------------------------------------- per-frame updates
