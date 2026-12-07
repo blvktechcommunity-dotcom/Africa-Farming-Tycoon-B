@@ -7,3 +7,10 @@ turbopack-2u1d16houkiyo.js -> 200 text/javascript 9974b
 3on9mjxyj6o5f.js -> 200 text/javascript 99431b
 0cz1d0mv5g_q7.js -> 200 text/javascript 112594b
 0j1we3cwg31qe.js -> 200 text/javascript 17026b
+
+button rendered after ~290ms; React live after ~nullms
+click before hydration -> hydrated at click time: true; game started: true
+4xx/5xx + pageerrors on first load: none
+hydrated: yes
+after click: {"hasCanvas":true,"canvas":"1100x783"}
+console: [console.error] Failed to load resource: the server responded with a status of 404 ()
