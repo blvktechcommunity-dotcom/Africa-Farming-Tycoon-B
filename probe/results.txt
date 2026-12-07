@@ -1,5 +1,5 @@
 webgl: true
-3d -> {"snagged":false,"view":"🧊 3D","fps":4}
+3d -> {"snagged":false,"view":"🧊 3D","fps":7}
 after canvas tap -> {"snagged":false}
-2d -> {"snagged":false,"view":"🗺️ 2D","fps":4}
-back to 3d -> {"snagged":false,"view":"🧊 3D","fps":7}
+2d -> {"snagged":false,"view":"🗺️ 2D","fps":7}
+back to 3d -> {"snagged":false,"view":"🧊 3D","fps":8}
