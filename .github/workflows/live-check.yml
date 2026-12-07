@@ -5,6 +5,9 @@ on:
     branches: [arena/0953abe7-africa-farming-tycoon-b]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -80,6 +83,7 @@ jobs:
           git init -q . 2>/dev/null || true
           git config user.name "live-check"
           git config user.email "check@users.noreply.github.com"
+          git status --short | head -5
           git add -f probe
-          git commit -q -m "chore: live check results [skip ci]" || echo "nothing to commit"
-          git push origin HEAD:arena/0953abe7-africa-farming-tycoon-b || echo "push skipped"
+          git commit -m "chore: live check results [skip ci]" || echo "nothing to commit"
+          git push origin HEAD:arena/0953abe7-africa-farming-tycoon-b 2>&1 | tail -3
