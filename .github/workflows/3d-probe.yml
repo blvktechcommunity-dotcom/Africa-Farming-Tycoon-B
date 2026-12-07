@@ -1,0 +1,129 @@
+name: 3d-probe
+
+on:
+  push:
+    branches: [arena/0953abe7-africa-farming-tycoon-b]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install deps
+        run: npm install --no-audit --no-fund
+
+      - name: Build (OpenNext)
+        run: npm run build
+
+      - name: Start worker
+        run: |
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > worker.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -sf -o /dev/null http://127.0.0.1:8787/; then echo "worker up"; exit 0; fi
+            sleep 2
+          done
+          echo "worker failed to start"; cat worker.log; exit 1
+
+      - name: Install playwright
+        run: npm i --no-save --no-audit --no-fund playwright@1.49.0
+
+      - name: Drive the game in Chrome
+        run: |
+          mkdir -p probe
+          cat > probe.mjs <<'PROBE_EOF'
+          import { chromium } from "playwright";
+          import { writeFileSync } from "node:fs";
+
+          const out = [];
+          const log = (...a) => { const line = a.map(String).join(" "); out.push(line); console.log(line); };
+
+          const browser = await chromium.launch({
+            channel: "chrome",
+            args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],
+          });
+          const page = await browser.newPage({ viewport: { width: 1500, height: 860 } });
+          page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") out.push(`[console.${m.type()}] ${m.text()}`); });
+          page.on("pageerror", (e) => out.push(`[pageerror] ${e.message}\n${(e.stack || "").split("\n").slice(0, 4).join("\n")}`));
+
+          try {
+            await page.goto("http://127.0.0.1:8787/", { waitUntil: "networkidle", timeout: 90000 });
+            await page.waitForTimeout(1500);
+
+            log("webgl supported:", await page.evaluate(() => {
+              const c = document.createElement("canvas");
+              return !!(c.getContext("webgl2") || c.getContext("webgl"));
+            }));
+
+            const start = page.locator("button", { hasText: /START FARMING|LOADING/ }).first();
+            await start.click({ timeout: 30000 });
+            await page.waitForTimeout(4000);
+
+            log("after start:", JSON.stringify(await page.evaluate(() => {
+              const c = document.querySelector("canvas");
+              if (!c) return { canvas: false };
+              return {
+                canvas: true,
+                size: `${c.width}x${c.height}`,
+                css: `${Math.round(c.getBoundingClientRect().width)}x${Math.round(c.getBoundingClientRect().height)}`,
+                hud: /Day\s+\d+/.test(document.body.textContent || ""),
+                viewButton: [...document.querySelectorAll("button")].map((b) => b.textContent || "").find((t) => t.includes("3D") || t.includes("2D")) || null,
+              };
+            })));
+
+            await page.screenshot({ path: "probe/3d-game.png" });
+
+            // is the canvas actually drawing something with depth? count distinct colours
+            log("pixels:", JSON.stringify(await page.evaluate(() => {
+              const c = document.querySelector("canvas");
+              if (!c) return null;
+              const g = c.getContext("webgl2") || c.getContext("webgl");
+              if (!g) return { gl: false };
+              const w = c.width, h = c.height;
+              const px = new Uint8Array(w * h * 4);
+              g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, px);
+              const seen = new Set();
+              let sum = 0;
+              for (let i = 0; i < px.length; i += 4 * 97) {
+                seen.add(`${px[i] >> 3},${px[i + 1] >> 3},${px[i + 2] >> 3}`);
+                sum += px[i] + px[i + 1] + px[i + 2];
+              }
+              return { gl: true, distinctColors: seen.size, avgBrightness: Math.round(sum / (px.length / (4 * 97)) / 3) };
+            })));
+
+            // switch to 2D and back
+            await page.locator("button", { hasText: /3D/ }).first().click({ timeout: 10000 }).catch((e) => log("toggle failed:", e.message));
+            await page.waitForTimeout(1500);
+            await page.screenshot({ path: "probe/2d-game.png" });
+            log("after toggle:", await page.evaluate(() => [...document.querySelectorAll("button")].map((b) => b.textContent || "").find((t) => t.includes("3D") || t.includes("2D"))));
+
+            await page.locator("button", { hasText: /2D/ }).first().click({ timeout: 10000 }).catch((e) => log("toggle back failed:", e.message));
+            await page.waitForTimeout(1500);
+            await page.screenshot({ path: "probe/3d-again.png" });
+          } catch (e) {
+            log("PROBE FAILED:", e.message);
+            await page.screenshot({ path: "probe/failure.png" }).catch(() => {});
+          }
+
+          writeFileSync("probe/results.txt", out.join("\n") + "\n");
+          await browser.close();
+          PROBE_EOF
+          node probe.mjs
+
+      - name: Publish results
+        if: always()
+        run: |
+          git config user.name "3d-probe"
+          git config user.email "probe@users.noreply.github.com"
+          git add probe
+          git commit -m "chore: 3d probe results [skip ci]" || echo "nothing to commit"
+          git push || echo "push skipped"

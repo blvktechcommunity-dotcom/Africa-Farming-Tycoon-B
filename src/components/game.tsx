@@ -7,7 +7,8 @@ import {
   sleep, checkMissions, netWorth, empireScore, serialize, deserialize,
   WORLD_W, WORLD_H, type GameState, type Fx,
 } from "@/game/engine";
-import { Renderer } from "@/game/renderer";
+import { createRenderer, canRender3D, type ViewMode } from "@/game/create-renderer";
+import type { GameRenderer } from "@/game/renderer-types";
 import { sfx, setMuted } from "@/game/audio";
 import { ShopPanel, MarketPanel, AnimalsPanel, FinancePanel, MissionsPanel, FarmPanel, type Api } from "./panels";
 
@@ -28,6 +29,7 @@ const SCORES_KEY = "aft_highscores";
 const SAVES_KEY = "aft_saves";
 const AUTOSAVE_KEY = "aft_autosave";
 const NAME_KEY = "aft_name";
+const VIEW_KEY = "aft_view";
 
 function readScores(): ScoreRow[] {
   try {
@@ -77,10 +79,12 @@ export default function Game() {
   // loaded and hydrated. Until `ready` flips (right after hydration) the buttons
   // would swallow clicks, so they are disabled and labelled as loading.
   const [ready, setReady] = useState(false);
+  const [threeD, setThreeD] = useState(true);
+  const [has3D, setHas3D] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
 
   const stateRef = useRef<GameState | null>(null);
-  const rendererRef = useRef<Renderer | null>(null);
+  const rendererRef = useRef<GameRenderer | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const joyRef = useRef({ x: 0, y: 0 });
@@ -96,8 +100,15 @@ export default function Game() {
   // ---------- became interactive (hydration finished) ----------
   // Deliberate one-shot setState after mount: this is how we tell "server-rendered
   // markup that cannot respond to clicks yet" apart from "hydrated and live".
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { setReady(true); }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setReady(true);
+    setHas3D(canRender3D());
+    try {
+      const saved = localStorage.getItem(VIEW_KEY) as ViewMode | null;
+      if (saved === "3d" || saved === "2d") setThreeD(saved === "3d");
+    } catch { /* noop */ }
+  }, []);
 
   // ---------- never fail silently: surface any client-side crash ----------
   useEffect(() => {
@@ -261,7 +272,7 @@ export default function Game() {
     if (screen !== "game") return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new Renderer(canvas);
+    const renderer = createRenderer(canvas, threeD ? "3d" : "2d");
     rendererRef.current = renderer;
     const onResize = () => renderer.resize();
     window.addEventListener("resize", onResize);
@@ -326,9 +337,16 @@ export default function Game() {
       const st = stateRef.current;
       if (st && !st.gameOver) { try { localStorage.setItem(AUTOSAVE_KEY, serialize(st)); } catch { /* noop */ } }
     }, 20000);
-    return () => { cancelAnimationFrame(raf); clearInterval(iv); clearInterval(save); window.removeEventListener("resize", onResize); };
+    return () => {
+      cancelAnimationFrame(raf);
+      clearInterval(iv);
+      clearInterval(save);
+      window.removeEventListener("resize", onResize);
+      renderer.dispose();
+      if (rendererRef.current === renderer) rendererRef.current = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screen]);
+  }, [screen, threeD]);
 
   // ---------- keyboard ----------
   useEffect(() => {
@@ -376,6 +394,12 @@ export default function Game() {
   }, [screen, tick]);
 
   const toggleMute = () => { const m = !muted; setMut(m); setMuted(m); };
+  const toggleView = () => {
+    const next = !threeD;
+    setThreeD(next);
+    try { localStorage.setItem(VIEW_KEY, next ? "3d" : "2d"); } catch { /* noop */ }
+    sfx.click();
+  };
 
   // canvas tap
   const onCanvasTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -385,11 +409,9 @@ export default function Game() {
     if (!st || !renderer || !canvas) return;
     sfx.unlock();
     const rect = canvas.getBoundingClientRect();
-    const sx = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    const sy = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    const wx = (sx - renderer.ox) / renderer.scale;
-    const wy = (sy - renderer.oy) / renderer.scale;
-    if (wx < 0 || wy < 0 || wx > WORLD_W || wy > WORLD_H) return;
+    const hit = renderer.screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+    if (!hit) return;
+    const { x: wx, y: wy } = hit;
     // if tapping near player / current target plot, act immediately
     const d = Math.hypot(wx - st.px, wy - st.py);
     if (d < 70) { interact(); return; }
@@ -565,6 +587,11 @@ export default function Game() {
               <button key={n} onClick={() => api.setSpeed(n)} className={`btn-juicy px-2.5 py-1 text-xs font-black ${s.speed === n && !s.paused ? "bg-amber-400 text-black" : "bg-white/10"}`}>{n}x</button>
             ))}
           </div>
+          {has3D && (
+            <button onClick={toggleView} className={`btn-juicy shrink-0 rounded-lg px-2 py-1 text-[11px] font-black ${threeD ? "bg-emerald-500/70" : "bg-white/10"}`} title="Switch between 3D and 2D view">
+              {threeD ? "🧊 3D" : "🗺️ 2D"}
+            </button>
+          )}
           <button onClick={toggleMute} className="btn-juicy shrink-0 rounded-lg bg-white/10 px-2 py-1" title="Sound">{muted ? "🔇" : "🔊"}</button>
           <button onClick={() => { s.paused = !s.paused; setShowPause(s.paused); }} className="btn-juicy shrink-0 rounded-lg bg-white/10 px-2.5 py-1 text-xs font-black">{s.paused ? "▶" : "⏸"}</button>
         </div>

@@ -4,6 +4,7 @@
 // ============================================================
 import { plotRect, HOUSE, STALL, PEN, WELL, WORLD_W, WORLD_H, nearestPlot, nearZone, type GameState, type Fx } from "./engine";
 import { cropById, WEATHER } from "./data";
+import type { GameRenderer } from "./renderer-types";
 
 interface Particle { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; color: string; grav: number; shape: "circle" | "rect" | "drop" | "heart"; }
 interface FloatText { x: number; y: number; text: string; color: string; life: number; }
@@ -21,7 +22,7 @@ const PCOLORS: Record<string, string[]> = {
 
 function pick<T>(a: T[]): T { return a[(Math.random() * a.length) | 0]; }
 
-export class Renderer {
+export class Renderer implements GameRenderer {
   canvas: HTMLCanvasElement;
   ctx: CanvasRenderingContext2D;
   particles: Particle[] = [];
@@ -617,5 +618,23 @@ export class Renderer {
       this.rr(r.x - 3, r.y - 3, r.w + 6, r.h + 6, 14);
       g.stroke();
     }
+  }
+
+  /** CSS-pixel point on the canvas → world coordinates on the farm plane. */
+  screenToWorld(x: number, y: number) {
+    const cssW = this.canvas.clientWidth || this.canvas.width;
+    const cssH = this.canvas.clientHeight || this.canvas.height;
+    const sx = (x / cssW) * this.canvas.width;
+    const sy = (y / cssH) * this.canvas.height;
+    const wx = (sx - this.ox) / this.scale;
+    const wy = (sy - this.oy) / this.scale;
+    if (wx < -40 || wy < -40 || wx > WORLD_W + 40 || wy > WORLD_H + 40) return null;
+    return { x: Math.max(0, Math.min(WORLD_W, wx)), y: Math.max(0, Math.min(WORLD_H, wy)) };
+  }
+
+  dispose() {
+    this.bg = null;
+    this.particles = [];
+    this.floats = [];
   }
 }
