@@ -21,7 +21,39 @@ function playSounds(fx: Fx[]) {
 }
 
 interface ScoreRow { id: number; playerName: string; score: number; netWorth: number; day: number; mode: string; }
-interface SaveRow { id: number; slotName: string; playerName: string; mode: string; day: number; cash: number; updatedAt: string; }
+interface SaveRow { id: number; slotName: string; playerName: string; mode: string; day: number; cash: number; updatedAt: string; data: unknown; }
+
+// ---------- local storage (fully client-side — no backend/database) ----------
+const SCORES_KEY = "aft_highscores";
+const SAVES_KEY = "aft_saves";
+const AUTOSAVE_KEY = "aft_autosave";
+const NAME_KEY = "aft_name";
+
+function readScores(): ScoreRow[] {
+  try {
+    const raw = localStorage.getItem(SCORES_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw) as ScoreRow[];
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function writeScores(rows: ScoreRow[]) {
+  try { localStorage.setItem(SCORES_KEY, JSON.stringify(rows.slice(0, 10))); } catch { /* noop */ }
+}
+
+function readSaves(): SaveRow[] {
+  try {
+    const raw = localStorage.getItem(SAVES_KEY);
+    if (!raw) return [];
+    const arr = JSON.parse(raw) as SaveRow[];
+    return Array.isArray(arr) ? arr : [];
+  } catch { return []; }
+}
+
+function writeSaves(rows: SaveRow[]) {
+  try { localStorage.setItem(SAVES_KEY, JSON.stringify(rows.slice(0, 6))); } catch { /* noop */ }
+}
 
 type Tab = "farm" | "shop" | "market" | "animals" | "finance" | "missions";
 
@@ -56,18 +88,13 @@ export default function Game() {
 
   const s = stateRef.current;
 
-  // ---------- menu data ----------
+  // ---------- menu data (local storage only — no backend) ----------
   useEffect(() => {
     if (screen !== "menu") return;
-    fetch("/api/scores").then((r) => r.json()).then((j) => { if (j.ok) setScores(j.scores); }).catch(() => {});
-    fetch("/api/farms").then((r) => r.json()).then((j) => { if (j.ok) setSaves(j.saves); }).catch(() => {});
+    setScores(readScores());
+    setSaves(readSaves());
     try {
-      const local = localStorage.getItem("aft_highscores");
-      if (local) {
-        const arr = JSON.parse(local) as ScoreRow[];
-        setScores((prev) => (prev.length > 0 ? prev : arr));
-      }
-      const n = localStorage.getItem("aft_name");
+      const n = localStorage.getItem(NAME_KEY);
       if (n) setName(n);
     } catch { /* noop */ }
   }, [screen]);
@@ -81,7 +108,7 @@ export default function Game() {
   const startNew = useCallback((m: GameState["mode"], d: GameState["difficulty"], player: string) => {
     sfx.unlock();
     sfx.buy();
-    try { localStorage.setItem("aft_name", player); } catch { /* noop */ }
+    try { localStorage.setItem(NAME_KEY, player); } catch { /* noop */ }
     stateRef.current = createGame({ playerName: player || "Farmer", mode: m, difficulty: d });
     submittedRef.current = false;
     dayRef.current = 1;
@@ -95,12 +122,11 @@ export default function Game() {
     bump();
   }, [bump]);
 
-  const continueSave = useCallback(async (id: number) => {
+  const continueSave = useCallback((id: number) => {
     try {
-      const r = await fetch(`/api/farms/${id}`);
-      const j = await r.json();
-      if (!j.ok) return;
-      const g = deserialize(JSON.stringify(j.save.data));
+      const row = readSaves().find((sv) => sv.id === id);
+      if (!row) return;
+      const g = deserialize(JSON.stringify(row.data));
       if (!g) return;
       sfx.unlock();
       stateRef.current = g;
@@ -117,7 +143,7 @@ export default function Game() {
 
   const quickContinue = useCallback(() => {
     try {
-      const raw = localStorage.getItem("aft_autosave");
+      const raw = localStorage.getItem(AUTOSAVE_KEY);
       if (!raw) return false;
       const g = deserialize(raw);
       if (!g) return false;
@@ -175,10 +201,20 @@ export default function Game() {
     setSpeed: (n) => { const st = stateRef.current; if (!st) return; st.speed = n; st.paused = false; setShowPause(false); bump(); },
     save: () => {
       const st = stateRef.current; if (!st) return;
-      try { localStorage.setItem("aft_autosave", serialize(st)); } catch { /* noop */ }
-      fetch("/api/farms", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slotName: "Save 1", data: JSON.parse(serialize(st)) }) })
-        .then((r) => r.json()).then((j) => setSaveMsg(j.ok ? "💾 Saved!" : "Save failed"))
-        .catch(() => setSaveMsg("💾 Saved locally!"));
+      const data = JSON.parse(serialize(st));
+      let ok = true;
+      try { localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(data)); } catch { ok = false; }
+      // named slot so it shows up in the menu's "Saved Farms" list
+      try {
+        const slotName = "Save 1";
+        const rows = readSaves().filter((sv) => !(sv.slotName === slotName && sv.playerName === st.playerName));
+        rows.unshift({
+          id: Date.now(), slotName, playerName: st.playerName, mode: st.mode, day: st.day,
+          cash: st.cash, updatedAt: new Date().toISOString(), data,
+        });
+        writeSaves(rows);
+      } catch { ok = false; }
+      setSaveMsg(ok ? "💾 Saved!" : "Save failed");
       sfx.buy();
       setTimeout(() => setSaveMsg(null), 2200);
     },
@@ -258,7 +294,7 @@ export default function Game() {
     // autosave
     const save = setInterval(() => {
       const st = stateRef.current;
-      if (st && !st.gameOver) { try { localStorage.setItem("aft_autosave", serialize(st)); } catch { /* noop */ } }
+      if (st && !st.gameOver) { try { localStorage.setItem(AUTOSAVE_KEY, serialize(st)); } catch { /* noop */ } }
     }, 20000);
     return () => { cancelAnimationFrame(raf); clearInterval(iv); clearInterval(save); window.removeEventListener("resize", onResize); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -299,14 +335,12 @@ export default function Game() {
     if (screen === "game" && st?.gameOver && !submittedRef.current) {
       submittedRef.current = true;
       const payload = { playerName: st.playerName, score: empireScore(st), netWorth: netWorth(st), day: st.day, mode: st.mode, difficulty: st.difficulty, harvests: st.harvests };
-      fetch("/api/scores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })
-        .then((r) => r.json()).then(() => fetch("/api/scores").then((r) => r.json()).then((j) => { if (j.ok) setScores(j.scores); })).catch(() => {});
-      try {
-        const local = JSON.parse(localStorage.getItem("aft_highscores") ?? "[]") as ScoreRow[];
-        local.push({ id: Date.now(), ...payload });
-        local.sort((a, b) => b.score - a.score);
-        localStorage.setItem("aft_highscores", JSON.stringify(local.slice(0, 10)));
-      } catch { /* noop */ }
+      // leaderboard lives entirely in localStorage — no server needed
+      const rows = readScores();
+      rows.push({ id: Date.now(), ...payload });
+      rows.sort((a, b) => b.score - a.score);
+      writeScores(rows);
+      setScores(rows.slice(0, 10));
       playSounds([{ kind: "sound", sound: st.gameOver.win ? "levelup" : "error" }]);
     }
   }, [screen, tick]);
@@ -472,7 +506,7 @@ export default function Game() {
       {/* ===== HUD ===== */}
       <header className="shrink-0 border-b border-white/10 bg-black/50 backdrop-blur px-2 sm:px-3 py-1.5">
         <div className="flex items-center gap-1.5 sm:gap-2.5 overflow-x-auto panel-scroll">
-          <button onClick={() => { s.paused = true; setShowPause(true); try { localStorage.setItem("aft_autosave", serialize(s)); } catch { /* noop */ } }} className="btn-juicy text-xl" title="Menu">🚜</button>
+          <button onClick={() => { s.paused = true; setShowPause(true); try { localStorage.setItem(AUTOSAVE_KEY, serialize(s)); } catch { /* noop */ } }} className="btn-juicy text-xl" title="Menu">🚜</button>
           <div className="shrink-0 rounded-lg bg-emerald-500/20 px-2 py-0.5 ring-1 ring-emerald-400/40">
             <span className="text-sm sm:text-base font-black text-emerald-300">{fmtGHS(s.cash)}</span>
             {s.loan > 0 && <span className="ml-1 text-[10px] text-red-300 font-bold">−{fmtGHS(s.loan)}</span>}
@@ -582,7 +616,7 @@ export default function Game() {
                 <button onClick={api.save} className="btn-juicy rounded-xl bg-sky-500/80 py-2.5 text-sm font-bold">💾 Save</button>
                 <button onClick={toggleMute} className="btn-juicy rounded-xl bg-white/10 py-2.5 text-sm font-bold">{muted ? "🔇 Unmute" : "🔊 Mute"}</button>
               </div>
-              <button onClick={() => { try { localStorage.setItem("aft_autosave", serialize(s)); } catch { /* noop */ } setScreen("menu"); sfx.click(); }} className="btn-juicy w-full rounded-xl bg-white/10 py-2.5 text-sm font-bold">🚪 Save & Quit to Menu</button>
+              <button onClick={() => { try { localStorage.setItem(AUTOSAVE_KEY, serialize(s)); } catch { /* noop */ } setScreen("menu"); sfx.click(); }} className="btn-juicy w-full rounded-xl bg-white/10 py-2.5 text-sm font-bold">🚪 Save & Quit to Menu</button>
             </div>
             <div className="mt-3 text-[11px] text-white/40">WASD move · E work · H sleep · Q sell · 1/2/3 speed</div>
           </div>
