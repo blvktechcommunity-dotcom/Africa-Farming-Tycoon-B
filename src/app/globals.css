@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --kente-red: #e03131;
+  --kente-gold: #fab005;
+  --kente-green: #2f9e44;
+  --kente-blue: #1971c2;
+  --soil: #8a5a2b;
+  --night: #101c10;
+}
+
+html, body {
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+  background: #0d150d;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.kente-bar {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--kente-red) 0 26px,
+    var(--kente-gold) 26px 52px,
+    var(--kente-green) 52px 78px,
+    #111 78px 88px,
+    var(--kente-blue) 88px 114px,
+    var(--kente-gold) 114px 140px
+  );
+}
+
+.panel-scroll::-webkit-scrollbar { width: 8px; }
+.panel-scroll::-webkit-scrollbar-track { background: rgba(255,255,255,0.06); border-radius: 8px; }
+.panel-scroll::-webkit-scrollbar-thumb { background: rgba(250,176,5,0.45); border-radius: 8px; }
+
+@keyframes floaty { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes pop-in { 0% { transform: scale(0.6); opacity: 0; } 70% { transform: scale(1.06); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes glow-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(250,176,5,0.55); } 50% { box-shadow: 0 0 0 10px rgba(250,176,5,0); } }
+@keyframes slide-up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes sun-spin { to { transform: rotate(360deg); } }
+@keyframes bounce-soft { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.03); } }
+
+.anim-pop { animation: pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.anim-slide-up { animation: slide-up 0.3s ease both; }
+.anim-glow { animation: glow-pulse 1.6s ease-in-out infinite; }
+.anim-floaty { animation: floaty 3.2s ease-in-out infinite; }
+.anim-bounce-soft { animation: bounce-soft 1.4s ease-in-out infinite; }
+
+.btn-juicy { transition: transform 0.08s ease, filter 0.12s ease, box-shadow 0.12s ease; }
+.btn-juicy:hover { filter: brightness(1.1); }
+.btn-juicy:active { transform: scale(0.93); }
+
+canvas.game-canvas {
+  touch-action: none;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.9rem;
+}
+
+.joy-base {
+  background: radial-gradient(circle at 50% 50%, rgba(255,255,255,0.14), rgba(0,0,0,0.35));
+  border: 2px solid rgba(255,255,255,0.25);
+  backdrop-filter: blur(2px);
+}
+.joy-knob {
+  background: radial-gradient(circle at 35% 30%, #ffe066, #fab005 60%, #a86e00);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+}
+
+.price-up { color: #8ce99a; }
+.price-down { color: #ffa8a8; }
+
+.title-font {
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  text-shadow: 0 3px 0 rgba(0,0,0,0.35), 0 10px 30px rgba(0,0,0,0.5);
+}
