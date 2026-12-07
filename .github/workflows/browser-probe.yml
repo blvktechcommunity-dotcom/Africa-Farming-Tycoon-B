@@ -114,6 +114,7 @@ jobs:
             log("PROBE FAILED:", e.message, e.stack?.split("\n")[1] ?? "");
           }
           appendFileSync("probe-results.txt", "\n" + out.join("\n") + "\n");
+          EOF
           node probe.mjs
 
       - name: Publish results to the branch
