@@ -30,10 +30,38 @@ npm run dev     # http://localhost:3000
 | Script | Description |
 | --- | --- |
 | `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
-| `npm run start` | Serve the production build |
+| `npm run build` | OpenNext build → `.open-next/worker.js` (what Cloudflare deploys) |
+| `npm run build:next` | Plain `next build` only (fast local check) |
+| `npm run preview` | Build and preview in the Workers runtime (workerd) |
+| `npm run deploy` | Build and deploy to Cloudflare Workers |
+| `npm run start` | Serve a plain Next production build |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
+
+## Deploying to Cloudflare Workers
+
+The repo commits its Cloudflare config, so Workers Builds needs no dashboard changes
+(build command `bun run build`, deploy command `npx wrangler deploy`):
+
+- `wrangler.jsonc` — Worker name `africa-farming-tycoon`, entry `.open-next/worker.js`,
+  static assets bound as `ASSETS`
+- `open-next.config.ts` — default Cloudflare adapter config, no incremental/tag cache
+- `public/_headers` — immutable caching for `/_next/static/*`
+
+Two deliberate omissions matter:
+
+1. **No `WORKER_SELF_REFERENCE` service binding.** OpenNext's auto-generated config adds a
+   self-referencing service binding derived from `package.json`'s `name`. If that differs from
+   the Worker name — or on a Worker's very first deploy, when the Worker does not exist yet —
+   the upload is rejected with error `10143`
+   (`Service binding 'WORKER_SELF_REFERENCE' references Worker '…' which was not found`).
+   Nothing here needs it: the app is fully static, so there is no ISR revalidation.
+2. **No committed Cloudflare config used to be the other trap** — without `wrangler.jsonc`,
+   `wrangler deploy` re-runs `opennextjs-cloudflare migrate` on every build, which is what
+   generated that mismatched binding.
+
+If you ever rename the Worker in the Cloudflare dashboard, update `name` in `wrangler.jsonc`
+to match.
 
 ## Controls
 
