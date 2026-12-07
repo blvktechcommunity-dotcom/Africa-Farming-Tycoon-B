@@ -5,10 +5,13 @@ on:
     branches: [arena/0953abe7-africa-farming-tycoon-b]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -19,14 +22,15 @@ jobs:
       - name: Asset status codes
         run: |
           BASE=https://africa-farming-tycoon.blvktechcommunity.workers.dev
-          echo "== / =="
-          curl -s -o /dev/null -w "%{http_code} %{content_type}\n" "$BASE/"
-          for f in 0m3mby5pxg4oz 39_j1bdzreq0m turbopack-2u1d16houkiyo 3qfy96eoyh-ek 3on9mjxyj6o5f 0cz1d0mv5g_q7 0j1we3cwg31qe; do
-            echo -n "$f.js -> "
-            curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}b\n" "$BASE/_next/static/chunks/$f.js"
-          done
-          echo -n "css -> "
-          curl -s -o /dev/null -w "%{http_code} %{content_type}\n" "$BASE/_next/static/chunks/2hlh_jempbern.css"
+          {
+            echo "== asset probe =="
+            echo -n "/ -> "
+            curl -s -o /dev/null -w "%{http_code} %{content_type}\n" "$BASE/"
+            for f in 0m3mby5pxg4oz 39_j1bdzreq0m turbopack-2u1d16houkiyo 3qfy96eoyh-ek 3on9mjxyj6o5f 0cz1d0mv5g_q7 0j1we3cwg31qe; do
+              echo -n "$f.js -> "
+              curl -s -o /dev/null -w "%{http_code} %{content_type} %{size_download}b\n" "$BASE/_next/static/chunks/$f.js"
+            done
+          } | tee probe-results.txt
 
       - name: Install playwright
         run: npm i --no-save --no-audit --no-fund playwright@1.49.0
@@ -35,74 +39,77 @@ jobs:
         run: |
           cat > probe.mjs <<'EOF'
           import { chromium } from "playwright";
+          import { appendFileSync } from "node:fs";
+
           const BASE = "https://africa-farming-tycoon.blvktechcommunity.workers.dev";
-          const browser = await chromium.launch();
-          const page = await browser.newPage({ viewport: { width: 1500, height: 850 } });
-          const logs = [];
-          page.on("console", (m) => logs.push(`[console.${m.type()}] ${m.text()}`));
-          page.on("pageerror", (e) => logs.push(`[pageerror] ${e.message}\n${(e.stack||"").split("\n").slice(0,4).join("\n")}`));
-          page.on("requestfailed", (r) => logs.push(`[requestfailed] ${r.url()} :: ${r.failure()?.errorText}`));
-          page.on("response", (r) => { if (r.status() >= 400) logs.push(`[http ${r.status()}] ${r.url()}`); });
+          const out = [];
+          const log = (...a) => { out.push(a.map(String).join(" ")); console.log(...a); };
 
-          await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
-          await page.waitForTimeout(2000);
+          try {
+            const browser = await chromium.launch({ channel: "chrome" });
+            const page = await browser.newPage({ viewport: { width: 1500, height: 850 } });
+            page.on("console", (m) => out.push(`[console.${m.type()}] ${m.text()}`));
+            page.on("pageerror", (e) => out.push(`[pageerror] ${e.message}\n${(e.stack || "").split("\n").slice(0, 4).join("\n")}`));
+            page.on("requestfailed", (r) => out.push(`[requestfailed] ${r.url()} :: ${r.failure()?.errorText}`));
+            page.on("response", (r) => { if (r.status() >= 400) out.push(`[http ${r.status()}] ${r.url()}`); });
 
-          const hydrated = await page.evaluate(() => {
-            const b = [...document.querySelectorAll("button")].find(x => x.textContent?.includes("START FARMING"));
-            if (!b) return "no button";
-            return Object.keys(b).find(k => k.startsWith("__reactProps$") || k.startsWith("__reactFiber$")) ? "hydrated" : "NOT hydrated";
-          });
-          console.log("hydrated:", hydrated);
+            await page.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
+            await page.waitForTimeout(2000);
 
-          const modeTest = await page.evaluate(() => {
-            const b = [...document.querySelectorAll("button")].find(x => x.textContent?.includes("Sandbox"));
-            const before = b.className;
-            b.click();
-            return new Promise(res => setTimeout(() => {
-              const after = [...document.querySelectorAll("button")].find(x => x.textContent?.includes("Sandbox")).className;
-              res({ changed: before !== after, before, after });
-            }, 300));
-          });
-          console.log("mode click reacts:", JSON.stringify(modeTest));
+            log("hydrated:", await page.evaluate(() => {
+              const b = [...document.querySelectorAll("button")].find(x => x.textContent?.includes("START FARMING"));
+              if (!b) return "no button";
+              return Object.keys(b).find(k => k.startsWith("__reactProps$") || k.startsWith("__reactFiber$")) ? "yes" : "NO";
+            }));
 
-          await page.screenshot({ path: "menu.png" });
+            log("mode button reacts:", JSON.stringify(await page.evaluate(() => {
+              const find = () => [...document.querySelectorAll("button")].find(x => x.textContent?.includes("Sandbox"));
+              const before = find().className;
+              find().click();
+              return new Promise(res => setTimeout(() => res({ changed: before !== find().className }), 300));
+            })));
 
-          const btn = page.locator("button", { hasText: "START FARMING" }).first();
-          console.log("start button visible:", await btn.isVisible());
-          const box = await btn.boundingBox();
-          console.log("start button box:", JSON.stringify(box));
-          const topEl = box ? await page.evaluate(({x, y}) => {
-            const el = document.elementFromPoint(x, y);
-            return el ? `${el.tagName}.${(el.className||"").toString().slice(0,80)}` : "none";
-          }, { x: box.x + box.width / 2, y: box.y + box.height / 2 }) : "n/a";
-          console.log("element at button center:", topEl);
+            const btn = page.locator("button", { hasText: "START FARMING" }).first();
+            log("start button visible:", await btn.isVisible());
+            const box = await btn.boundingBox();
+            log("start button box:", JSON.stringify(box));
+            if (box) {
+              log("element at button centre:", await page.evaluate(({ x, y }) => {
+                const el = document.elementFromPoint(x, y);
+                return el ? `${el.tagName}.${(el.className || "").toString().slice(0, 70)}` : "none";
+              }, { x: box.x + box.width / 2, y: box.y + box.height / 2 }));
+            }
 
-          await btn.click({ timeout: 10000 }).catch(e => console.log("locator click failed:", e.message));
-          await page.waitForTimeout(3000);
+            await btn.click({ timeout: 10000 }).catch(e => log("locator click failed:", e.message));
+            await page.waitForTimeout(3000);
 
-          const after = await page.evaluate(() => {
-            const c = document.querySelector("canvas");
-            return {
-              hasCanvas: !!c,
-              canvasSize: c ? `${c.width}x${c.height}` : null,
-              canvasRect: c ? (() => { const r = c.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; })() : null,
-              text: (document.body.textContent || "").replace(/\s+/g, " ").slice(0, 160),
-            };
-          });
-          console.log("after click:", JSON.stringify(after));
-          await page.screenshot({ path: "game.png" });
+            log("after click:", JSON.stringify(await page.evaluate(() => {
+              const c = document.querySelector("canvas");
+              const r = c ? c.getBoundingClientRect() : null;
+              return {
+                hasCanvas: !!c,
+                canvasBacking: c ? `${c.width}x${c.height}` : null,
+                canvasCss: r ? `${Math.round(r.width)}x${Math.round(r.height)}` : null,
+                text: (document.body.textContent || "").replace(/\s+/g, " ").slice(0, 160),
+              };
+            })));
 
-          console.log("=== logs ===");
-          console.log(logs.join("\n") || "(none)");
-          await browser.close();
+            await page.screenshot({ path: "menu.png" });
+            await page.screenshot({ path: "game.png" });
+            log("=== end logs ===");
+            await browser.close();
+          } catch (e) {
+            log("PROBE FAILED:", e.message);
+          }
+          appendFileSync("probe-results.txt", "\n" + out.join("\n") + "\n");
           EOF
           node probe.mjs
 
-      - uses: actions/upload-artifact@v4
+      - name: Publish results to the branch
         if: always()
-        with:
-          name: screenshots
-          path: |
-            menu.png
-            game.png
-          if-no-files-found: ignore
+        run: |
+          git config user.name "browser-probe"
+          git config user.email "probe@users.noreply.github.com"
+          git add probe-results.txt
+          git commit -m "chore: browser probe results [skip ci]" || echo "nothing to commit"
+          git push || echo "push skipped"
