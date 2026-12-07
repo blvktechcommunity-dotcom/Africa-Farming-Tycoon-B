@@ -73,6 +73,11 @@ export default function Game() {
   const [toast, setToast] = useState<string | null>(null);
   const [showPause, setShowPause] = useState(false);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
+  // The menu is server-rendered, so it is fully visible before the JS bundle has
+  // loaded and hydrated. Until `ready` flips (right after hydration) the buttons
+  // would swallow clicks, so they are disabled and labelled as loading.
+  const [ready, setReady] = useState(false);
+  const [clientError, setClientError] = useState<string | null>(null);
 
   const stateRef = useRef<GameState | null>(null);
   const rendererRef = useRef<Renderer | null>(null);
@@ -87,6 +92,27 @@ export default function Game() {
   const bump = useCallback(() => setTick((t) => t + 1), []);
 
   const s = stateRef.current;
+
+  // ---------- became interactive (hydration finished) ----------
+  // Deliberate one-shot setState after mount: this is how we tell "server-rendered
+  // markup that cannot respond to clicks yet" apart from "hydrated and live".
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { setReady(true); }, []);
+
+  // ---------- never fail silently: surface any client-side crash ----------
+  useEffect(() => {
+    const onError = (e: ErrorEvent) => setClientError(e.message || "Unknown error");
+    const onRejection = (e: PromiseRejectionEvent) => {
+      const r = e.reason as { message?: string } | undefined;
+      setClientError(r?.message || String(e.reason ?? "Unknown error"));
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
 
   // ---------- menu data (local storage only — no backend) ----------
   useEffect(() => {
@@ -106,20 +132,24 @@ export default function Game() {
 
   // ---------- game lifecycle ----------
   const startNew = useCallback((m: GameState["mode"], d: GameState["difficulty"], player: string) => {
-    sfx.unlock();
-    sfx.buy();
-    try { localStorage.setItem(NAME_KEY, player); } catch { /* noop */ }
-    stateRef.current = createGame({ playerName: player || "Farmer", mode: m, difficulty: d });
-    submittedRef.current = false;
-    dayRef.current = 1;
-    tapRef.current = null;
-    fxQueue.current = [];
-    setTab("farm");
-    setShowPause(false);
-    setScreen("game");
-    setBanner(`🌅 Day 1 — Harvest the golden maize!`);
-    setTimeout(() => setBanner(null), 3500);
-    bump();
+    try {
+      sfx.unlock();
+      sfx.buy();
+      try { localStorage.setItem(NAME_KEY, player); } catch { /* noop */ }
+      stateRef.current = createGame({ playerName: player || "Farmer", mode: m, difficulty: d });
+      submittedRef.current = false;
+      dayRef.current = 1;
+      tapRef.current = null;
+      fxQueue.current = [];
+      setTab("farm");
+      setShowPause(false);
+      setScreen("game");
+      setBanner(`🌅 Day 1 — Harvest the golden maize!`);
+      setTimeout(() => setBanner(null), 3500);
+      bump();
+    } catch (err) {
+      setClientError(err instanceof Error ? err.message : String(err));
+    }
   }, [bump]);
 
   const continueSave = useCallback((id: number) => {
@@ -376,6 +406,7 @@ export default function Game() {
     return (
       <div className="h-full min-h-screen overflow-y-auto bg-gradient-to-b from-[#0d1f0d] via-[#142a12] to-[#2a1f0d] relative">
         <div className="kente-bar h-2.5 w-full" />
+      {clientError && <ErrorBar message={clientError} onDismiss={() => setClientError(null)} />}
         {/* floating bg emojis */}
         <div className="pointer-events-none fixed inset-0 overflow-hidden opacity-20 text-4xl">
           {["🌽", "🚜", "🐄", "🍅", "🌾", "🐔", "🍍", "🌻"].map((e, i) => (
@@ -394,12 +425,12 @@ export default function Game() {
             {/* setup card */}
             <div className="anim-slide-up rounded-3xl bg-white/8 border border-white/10 p-4 sm:p-6 backdrop-blur" style={{ background: "rgba(255,255,255,0.06)" }}>
               <label className="text-xs font-bold text-white/60 tracking-wide">YOUR NAME</label>
-              <input value={name} onChange={(e) => setName(e.target.value.slice(0, 18))} placeholder="e.g. Ama Serwaa"
-                className="mt-1 w-full rounded-xl bg-black/40 border border-white/15 px-4 py-3 text-lg font-bold outline-none focus:border-amber-400 placeholder:text-white/25" />
+              <input value={name} onChange={(e) => setName(e.target.value.slice(0, 18))} placeholder="e.g. Ama Serwaa" disabled={!ready}
+                className="mt-1 w-full rounded-xl bg-black/40 border border-white/15 px-4 py-3 text-lg font-bold outline-none focus:border-amber-400 placeholder:text-white/25 disabled:opacity-60" />
               <label className="mt-4 block text-xs font-bold text-white/60 tracking-wide">GAME MODE</label>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
                 {([["career", "📈", "Career", "Empire to ₵60k"], ["challenge", "⏱️", "Challenge", "12 days sprint"], ["sandbox", "🏖️", "Sandbox", "₵15k free"]] as const).map(([m, icon, label, sub]) => (
-                  <button key={m} onClick={() => { setMode(m); sfx.click(); }} className={`btn-juicy rounded-2xl p-2.5 text-center border ${mode === m ? "bg-amber-400/25 border-amber-400" : "bg-black/30 border-white/10"}`}>
+                  <button key={m} onClick={() => { setMode(m); sfx.click(); }} disabled={!ready} className={`btn-juicy rounded-2xl p-2.5 text-center border ${mode === m ? "bg-amber-400/25 border-amber-400" : "bg-black/30 border-white/10"} disabled:cursor-wait`}>
                     <div className="text-2xl">{icon}</div>
                     <div className="text-sm font-black">{label}</div>
                     <div className="text-[10px] text-white/50">{sub}</div>
@@ -409,17 +440,18 @@ export default function Game() {
               <label className="mt-4 block text-xs font-bold text-white/60 tracking-wide">DIFFICULTY</label>
               <div className="mt-1.5 grid grid-cols-3 gap-2">
                 {([["easy", "😌 Easy", "₵3,000"], ["normal", "🧑‍🌾 Normal", "₵2,000"], ["hard", "🔥 Hard", "₵1,400"]] as const).map(([d, label, cash]) => (
-                  <button key={d} onClick={() => { setDifficulty(d); sfx.click(); }} className={`btn-juicy rounded-xl px-2 py-2 text-xs font-bold border ${difficulty === d ? "bg-emerald-400/25 border-emerald-400" : "bg-black/30 border-white/10"}`}>
+                  <button key={d} onClick={() => { setDifficulty(d); sfx.click(); }} disabled={!ready} className={`btn-juicy rounded-xl px-2 py-2 text-xs font-bold border ${difficulty === d ? "bg-emerald-400/25 border-emerald-400" : "bg-black/30 border-white/10"} disabled:cursor-wait`}>
                     {label}<div className="text-white/50 font-normal">{cash} start</div>
                   </button>
                 ))}
               </div>
-              <button onClick={() => startNew(mode, difficulty, name.trim() || "Farmer")} className="btn-juicy anim-glow mt-5 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-amber-400 py-4 text-xl font-black text-black">
-                ▶ START FARMING
+              <button onClick={() => startNew(mode, difficulty, name.trim() || "Farmer")} disabled={!ready} aria-busy={!ready}
+                className={`mt-5 w-full rounded-2xl py-4 text-xl font-black text-black ${ready ? "btn-juicy anim-glow bg-gradient-to-r from-amber-400 via-orange-400 to-amber-400" : "cursor-wait bg-amber-400/40"}`}>
+                {ready ? "▶ START FARMING" : "⏳ LOADING…"}
               </button>
               <div className="mt-2 flex gap-2">
-                <button onClick={() => { if (!quickContinue()) setShowHelp(true); }} className="btn-juicy flex-1 rounded-xl bg-white/10 py-2.5 text-sm font-bold">⚡ Quick Continue</button>
-                <button onClick={() => setShowHelp(!showHelp)} className="btn-juicy flex-1 rounded-xl bg-white/10 py-2.5 text-sm font-bold">❓ How to Play</button>
+                <button onClick={() => { if (!quickContinue()) setShowHelp(true); }} disabled={!ready} className="btn-juicy flex-1 rounded-xl bg-white/10 py-2.5 text-sm font-bold disabled:cursor-wait">⚡ Quick Continue</button>
+                <button onClick={() => setShowHelp(!showHelp)} disabled={!ready} className="btn-juicy flex-1 rounded-xl bg-white/10 py-2.5 text-sm font-bold disabled:cursor-wait">❓ How to Play</button>
               </div>
               {showHelp && (
                 <div className="anim-pop mt-3 rounded-2xl bg-black/40 border border-white/10 p-4 text-sm text-white/75 space-y-1.5">
@@ -503,6 +535,7 @@ export default function Game() {
   return (
     <div className="flex h-full min-h-screen max-h-screen flex-col overflow-hidden bg-[#0d150d]">
       <div className="kente-bar h-1.5 w-full shrink-0" />
+      {clientError && <ErrorBar message={clientError} onDismiss={() => setClientError(null)} />}
       {/* ===== HUD ===== */}
       <header className="shrink-0 border-b border-white/10 bg-black/50 backdrop-blur px-2 sm:px-3 py-1.5">
         <div className="flex items-center gap-1.5 sm:gap-2.5 overflow-x-auto panel-scroll">
@@ -664,6 +697,22 @@ export default function Game() {
           </div>
         </Overlay>
       )}
+    </div>
+  );
+}
+
+function ErrorBar({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <div className="fixed inset-x-3 bottom-3 z-[60] rounded-xl border border-red-400/60 bg-[#2a0f10]/95 px-3 py-2 text-red-100 shadow-2xl backdrop-blur">
+      <div className="flex items-start gap-2">
+        <span className="text-base leading-none">⚠️</span>
+        <div className="min-w-0 flex-1">
+          <b className="text-xs">Something went wrong</b>
+          <div className="mt-0.5 break-words text-[11px] leading-snug text-red-200/90">{message}</div>
+        </div>
+        <button onClick={() => window.location.reload()} className="btn-juicy shrink-0 rounded-lg bg-white/15 px-2 py-1 text-[11px] font-bold">Reload</button>
+        <button onClick={onDismiss} className="btn-juicy shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold" aria-label="Dismiss">✕</button>
+      </div>
     </div>
   );
 }
