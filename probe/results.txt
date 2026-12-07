@@ -1,0 +1,59 @@
+webgl supported: true
+after start: {"canvas":true,"size":"1100x793","css":"1100x793","hud":true,"viewButton":"🧊 3D"}
+pixels: {"gl":true,"distinctColors":1,"avgBrightness":0}
+[console.error] Error: no 2d context
+    at new X (http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:1:19923)
+    at http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:386:113081
+    at http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:386:113090
+    at iE (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:114498)
+    at uk (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139606)
+    at uw (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139268)
+    at uk (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139651)
+    at uw (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139268)
+    at uk (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139651)
+    at uw (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139268)
+[console.error] African Farming Tycoon crashed: Error: no 2d context
+    at new X (http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:1:19923)
+    at http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:386:113081
+    at http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:386:113090
+    at iE (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:114498)
+    at uk (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139606)
+    at uw (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139268)
+    at uk (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139651)
+    at uw (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139268)
+    at uk (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139651)
+    at uw (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:139268) 
+    at http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:386:101848
+    at n (http://127.0.0.1:8787/_next/static/chunks/08q7njbcjago_.js:1:166)
+    at main (<anonymous>)
+    at _ (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:7832)
+    at d (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:28269)
+    at p (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:28753)
+    at d (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:3221)
+    at i (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:4181)
+    at O (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:8903)
+    at y (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:13256)
+    at g (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:6611)
+    at j (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:7615)
+    at o (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:11040)
+    at T (http://127.0.0.1:8787/_next/static/chunks/3qfy96eoyh-ek.js:1:9136)
+    at body (<anonymous>)
+    at html (<anonymous>)
+    at __next_root_layout_boundary__ (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:2:110702)
+    at d (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:28269)
+    at p (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:28753)
+    at h (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:12444)
+    at y (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:13256)
+    at s (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:15178)
+    at F (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:9799)
+    at h (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:12444)
+    at y (http://127.0.0.1:8787/_next/static/chunks/0m3mby5pxg4oz.js:1:13256)
+    at s (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:15178)
+    at D (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:13149)
+    at F (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:4798)
+    at A (http://127.0.0.1:8787/_next/static/chunks/39_j1bdzreq0m.js:1:4998)
+after toggle: undefined
+toggle back failed: locator.click: Timeout 10000ms exceeded.
+Call log:
+  - waiting for locator('button').filter({ hasText: /2D/ }).first()
+
