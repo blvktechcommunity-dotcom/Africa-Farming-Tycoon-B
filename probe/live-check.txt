@@ -1,3 +1,0 @@
-attempt 1: buildId=unknown view=🧊 3D snagged=false
-final view: 🧊 3D snagged: false
-console errors: none
