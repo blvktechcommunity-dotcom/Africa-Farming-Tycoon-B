@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Must match the Worker name in the Cloudflare project (Workers Builds).
+  "name": "africa-farming-tycoon",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "observability": {
+    "enabled": true
+  }
+  // NOTE: deliberately no `services` / WORKER_SELF_REFERENCE binding and no
+  // images binding. The game is fully static and stores saves in localStorage,
+  // so nothing needs ISR revalidation, and a self-referencing service binding
+  // also fails the very first deploy (Cloudflare error 10143: the Worker being
+  // created does not exist yet).
+}

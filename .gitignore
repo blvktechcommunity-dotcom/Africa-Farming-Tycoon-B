@@ -22,3 +22,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .DS_Store
+
+# cloudflare / opennext
+.open-next/
+.wrangler/
+.dev.vars*
+cloudflare-env.d.ts
